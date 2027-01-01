@@ -660,9 +660,9 @@ function drawSimon(){const m=mini,s=m.s;ux.textBaseline='alphabetic';shade(.55);
   else if(m.state==='lost'){ov(44);ux.textAlign='center';font(9.5,true);ux.fillStyle=RED;ux.fillText('Die Botschaft ist durcheinandergeraten.',160,86);font(6.8,false);ux.fillStyle=INK;ux.fillText('Du hast '+m.d2+' Zeichen geschafft. Versuch es noch einmal.',160,98);font(6,false);ux.fillStyle=MUTE;ux.fillText('Leertaste: weiter',160,108);ux.textAlign='left';}}
 
 // ---------- Eingabe ----------
-let title={sel:0,opts:[]},lookSel=0,codeIn='',codeErr='',menu={tab:0,scroll:0};
+let title={sel:0,opts:[]},lookSel=0,codeIn='',codeErr='',codeAsk='',menu={tab:0,scroll:0};
 const TABS=['Logbuch','Gegenstände','Sammlung','Wörter','Spielstand'];
-function titleOpts(){title.opts=loadSave()?['Weiterspielen','Neues Spiel','Spielstand-Code eingeben','Intro ansehen']:['Neues Spiel','Spielstand-Code eingeben'];title.sel=0;}
+function titleOpts(){title.ask=false;title.opts=loadSave()?['Weiterspielen','Neues Spiel','Spielstand-Code eingeben','Intro ansehen']:['Neues Spiel','Spielstand-Code eingeben'];title.sel=0;}
 function openMenu(back){keys.up=keys.down=keys.left=keys.right=false;menu.tab=0;menu.scroll=0;menu.st=DATA.station.nr;menu.back=back;mode='menu';}
 function mapKey(e){const k=e.key;if(k==='ArrowUp'||k==='w'||k==='W')return'up';if(k==='ArrowDown'||k==='s'||k==='S')return'down';if(k==='ArrowLeft'||k==='a'||k==='A')return'left';if(k==='ArrowRight'||k==='d'||k==='D')return'right';
   if(k==='Enter'||k==='e'||k==='E')return'ok';if(k===' ')return'space';if(k==='Escape'||k==='i'||k==='I')return'menu';return null;}
@@ -678,7 +678,7 @@ function onKey(e){
     if(e.key==='Escape'){if(t==='choice'||t==='pick'||t==='sort'){dlg=null;mode='play';save();}else if(t==='bild'||t==='zeit'||t==='x_dos')next();e.preventDefault();return;}}
   if((e.key==='m'||e.key==='M')&&['play','dialog','menu','end','mini'].indexOf(mode)>=0){amMute();e.preventDefault();return;}
   if((e.key==='t'||e.key==='T')&&mode==='play'){toast('Tipps gibt es bei Quizfragen');e.preventDefault();return;}
-  if(mode==='codein'){if(e.key==='Enter'){const LC={"J3TDB2": 2, "UR5CXN": 3, "UK8K4J": 4, "U9B8CK": 5, "5YT94T": 6, "E2A2RT": 7, "85UVSH": 8, "HUYHZC": 9};const lm=LC[codeIn];if(lm){const n=lm;mode='load';loadMsg='Station '+n+' wird geladen …';loadStation(n).then(()=>{G=fresh();placePlayer();save();run(DATA.nodes[DATA.station.startNode]);});e.preventDefault();return;}const d=decode(codeIn);if(d&&d.st>=1&&d.st<=STATIONS.length){mode='load';loadMsg='Der Spielstand wird geladen …';loadStation(d.st).then(a=>{applyCode(d,a);placePlayer();mode='play';});}else codeErr='Dieser Code stimmt nicht. Prüfe jedes Zeichen.';}
+  if(mode==='codein'){if(e.key==='Enter'){const LC={"J3TDB2": 2, "UR5CXN": 3, "UK8K4J": 4, "U9B8CK": 5, "5YT94T": 6, "E2A2RT": 7, "85UVSH": 8, "HUYHZC": 9};const lm=LC[codeIn],d=lm?null:decode(codeIn),cok=lm||(d&&d.st>=1&&d.st<=STATIONS.length);if(cok&&loadSave()&&codeAsk!==codeIn){codeAsk=codeIn;codeErr='Dein jetziger Spielstand geht verloren. Nochmals Enter: laden';e.preventDefault();return;}if(lm){const n=lm;mode='load';loadMsg='Station '+n+' wird geladen …';loadStation(n).then(()=>{G=fresh();placePlayer();save();run(DATA.nodes[DATA.station.startNode]);});e.preventDefault();return;}if(cok){mode='load';loadMsg='Der Spielstand wird geladen …';loadStation(d.st).then(a=>{applyCode(d,a);placePlayer();mode='play';});}else codeErr='Dieser Code stimmt nicht. Prüfe jedes Zeichen.';}
     else if(e.key==='Escape'){mode='title';titleOpts();}else if(e.key==='Backspace'){codeIn=codeIn.slice(0,-1);codeErr='';}
     else if(e.key.length===1&&ALPH.indexOf(e.key.toUpperCase())>=0&&codeIn.length<12){codeIn+=e.key.toUpperCase();codeErr='';}e.preventDefault();return;}
   if(mode==='menu'&&/^[1-9]$/.test(e.key)){const d=+e.key;if(d<=DATA.station.nr){menu.st=d;menu.scroll=0;if(menu.tab!==0&&menu.tab!==2)menu.tab=0;}e.preventDefault();return;}
@@ -686,9 +686,10 @@ function onKey(e){
   if(['up','down','left','right'].indexOf(k)>=0&&(mode==='play'||mode==='mini')){keys[k]=true;if(mode==='play'&&!P.moving)G.dir=k;}
   if(e.repeat&&mode!=='menu')return;
   if(mode==='title'){const n=title.opts.length;if(k==='up')title.sel=(title.sel+n-1)%n;else if(k==='down')title.sel=(title.sel+1)%n;
-    else if(k==='ok'||k==='space'){const o=title.opts[title.sel];if(o==='Intro ansehen'){G=loadSave();startIntro(()=>{mode='title';titleOpts();});}else if(o==='Weiterspielen'){G=loadSave();placePlayer();mode='play';}
-      else if(o==='Neues Spiel'){mode='load';loadMsg='Das Logbuch wird geladen …';loadStation(1).then(()=>{mode='look';lookSel=0;});}else{mode='codein';codeIn='';codeErr='';}}}
-  else if(mode==='look'){if(k==='left')lookSel=(lookSel+3)%4;else if(k==='right')lookSel=(lookSel+1)%4;else if(k==='ok'||k==='space'){G=fresh();G.look=lookSel;placePlayer();save();startIntro(()=>run(DATA.nodes[DATA.station.startNode].filter(q=>!(INTRO_SEEN&&q.who==='erz'&&/Estrich/.test(q.text||'')))));}}
+    else if(k==='menu'&&title.ask)titleOpts();
+    else if(k==='ok'||k==='space'){const o=title.opts[title.sel];if(title.ask&&title.sel===0)titleOpts();else if(o==='Neues Spiel'&&loadSave()){title.ask=true;title.opts=['Nein, Spielstand behalten','Ja, neu beginnen'];title.sel=0;}else if(o==='Intro ansehen'){G=loadSave();startIntro(()=>{mode='title';titleOpts();});}else if(o==='Weiterspielen'){G=loadSave();placePlayer();mode='play';}
+      else if(o==='Neues Spiel'||title.ask){mode='load';loadMsg='Das Logbuch wird geladen …';loadStation(1).then(()=>{mode='look';lookSel=0;});}else{mode='codein';codeIn='';codeErr='';codeAsk='';}}}
+  else if(mode==='look'){if(k==='left')lookSel=(lookSel+3)%4;else if(k==='right')lookSel=(lookSel+1)%4;else if(k==='menu'){const s=loadSave();mode='load';loadStation(s?s.st:1).then(()=>{if(s){G=s;placePlayer();}mode='title';titleOpts();});}else if(k==='ok'||k==='space'){G=fresh();G.look=lookSel;placePlayer();save();startIntro(()=>run(DATA.nodes[DATA.station.startNode].filter(q=>!(INTRO_SEEN&&q.who==='erz'&&/Estrich/.test(q.text||'')))));}}
   else if(mode==='play'){if(k==='ok'||k==='space'){if(!P.moving)interact();}else if(k==='menu'){if(race){if(TOUCH&&now-ESCMINI>2500){ESCMINI=now;toast('Nochmals Zurück drücken zum Aufhören');return;}const m=race;race=null;mini=m;miniEnd(null);}else openMenu('play');}}
   else if(mode==='dialog'){dialogKey(k);}
   else if(mode==='mini'){if(TOUCH&&k==='menu'&&now-ESCMINI>2500){ESCMINI=now;toast('Nochmals Zurück drücken zum Aufhören');return;}miniKey(k);}
@@ -828,10 +829,11 @@ function shade(a){ux.fillStyle='rgba(15,27,51,'+a+')';ux.fillRect(0,0,VW,VH);}
 function drawTitle(){shade(.55);ux.textBaseline='alphabetic';ux.textAlign='center';const cx=VW/2,cy=24;ux.strokeStyle=GOLD;ux.lineWidth=1;ux.beginPath();ux.arc(cx,cy,9,0,7);ux.stroke();ux.fillStyle=GOLD;for(let i=0;i<4;i++){const a=i*Math.PI/2;ux.beginPath();ux.moveTo(cx+Math.cos(a)*12,cy+Math.sin(a)*12);ux.lineTo(cx+Math.cos(a+1.57)*2.4,cy+Math.sin(a+1.57)*2.4);ux.lineTo(cx-Math.cos(a+1.57)*2.4,cy-Math.sin(a+1.57)*2.4);ux.fill();}ux.fillStyle=INK;ux.beginPath();ux.arc(cx,cy,1.6,0,7);ux.fill();
   ux.font='700 30px '+LOGO;ux.fillStyle='rgba(0,0,0,.45)';ux.fillText('Das Logbuch',VW/2+1,60);ux.fillStyle='#FFFFFF';ux.fillText('Das Logbuch',VW/2,59);ux.fillStyle=GOLD;ux.fillRect(VW/2-58,66,116,1.2);font(7.5,false);ux.fillStyle='#E3ECF7';ux.fillText('Entdeckungen und Kolonialismus um 1500 · neun Stationen',VW/2,77);ux.textAlign='left';
   const w=150,x=(VW-w)/2;title.opts.forEach((o,i)=>{const y=88+i*18;ux.fillStyle=i===title.sel?GOLD:PAPER;ux.fillRect(x,y,w,14);ux.strokeStyle=INK;ux.lineWidth=1;ux.strokeRect(x,y,w,14);font(7.5,i===title.sel);ux.fillStyle=INK;ux.textAlign='center';ux.fillText(o,VW/2,y+9.8);ux.textAlign='left';});
+  if(title.ask){font(7.5,true);ux.fillStyle='#FFFFFF';ux.textAlign='center';ux.fillText('Neu beginnen? Dein jetziger Spielstand geht verloren.',VW/2,136);ux.textAlign='left';}
   font(6,false);ux.fillStyle='#E3ECF7';ux.textAlign='center';ux.fillText('Zuerst ins Spiel klicken · Pfeiltasten: wählen · Leertaste: bestätigen',VW/2,166);ux.textAlign='left';}
 function drawLook(){shade(.6);ux.textAlign='center';fontD(13);ux.fillStyle='#FFFFFF';ux.fillText('Wähle deine Figur',VW/2,40);ux.textAlign='left';ux.imageSmoothingEnabled=false;
   LOOKS.forEach((L,i)=>{const x=58+i*56,y=56;ux.fillStyle=i===lookSel?GOLD:PAPER;ux.fillRect(x,y,44,64);ux.strokeStyle=INK;ux.lineWidth=1;ux.strokeRect(x,y,44,64);ux.drawImage(sprite(L,'down',i===lookSel?((now/300|0)%2):0),x+6,y+8,32,48);});
-  font(6.5,false);ux.fillStyle='#E3ECF7';ux.textAlign='center';ux.fillText('Links/Rechts: wählen · Leertaste: los geht es',VW/2,140);ux.textAlign='left';}
+  font(6.5,false);ux.fillStyle='#E3ECF7';ux.textAlign='center';ux.fillText('Links/Rechts: wählen · Leertaste: los geht es · Esc: zurück',VW/2,140);ux.textAlign='left';}
 function drawCodeIn(){shade(.6);box(60,48,200,84,PAPER);font(8,true);ux.fillStyle=INK;ux.fillText('Spielstand-Code eingeben',70,64);
   ux.fillStyle='#FFFFFF';ux.fillRect(70,72,180,20);ux.strokeStyle=INK;ux.lineWidth=1;ux.strokeRect(70,72,180,20);font(12,true);ux.fillStyle=INK;
   const s=codeIn.replace(/(.{4})(?=.)/g,'$1-');ux.fillText(s+(((now/400|0)%2)?'_':''),76,86.5);
